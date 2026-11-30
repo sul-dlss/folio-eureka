@@ -274,7 +274,9 @@ extraDeploy:
               expr: kube_pod_status_ready{namespace="folio-prod", pod=~"keycloak-[0-9]+", condition="true"} == 0
               for: 3m
               labels:
+                project: folio
                 severity: warning
+                team: libsys
               annotations:
                 summary: "Keycloak pod {{`{{ $labels.pod }}`}} is not ready"
-                description: "{{`{{ $labels.pod }}`}} has failed its readiness probe (/health/ready, which includes a DB check) for 3 minutes and is out of rotation."
+                description: "{{`{{ $labels.pod }}`}} has failed its readiness probe (/health/ready, which includes a DB check) for 3 minutes and is out of rotation. Options: wait for the DB, scale up the StatefulSet, or cordon the node and delete the pod."
