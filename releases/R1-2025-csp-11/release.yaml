@@ -1,0 +1,17 @@
+# R1-2025-csp-11 (Sunflower). folio-dev adopts the ApplicationSet model at this release.
+# See "Releases and the lock file" in ApplicationSet Model for FOLIO:
+# https://docs.google.com/document/d/12-kTDDKl5Vm3-FO13JugdyuqIZ4YJEbY_Lf7VSfG4fI/edit
+platformRef: R1-2025-csp-11       # platform-lsp tag; it has platform-descriptor.json
+optionalApps: [app-acquisitions, app-bulk-edit, app-edge-complete, app-erm-usage, app-fqm,
+               app-linked-data, app-marc-migrations, app-reading-room]
+extraApps:                        # not in the platform-descriptor
+  - {name: app-mosaic, version: 1.0.1}
+  - {name: app-z3950, version: 1.0.1, descriptor: releases/extra-apps/app-z3950.json}
+overrides:
+  # Hold the charts that have newer versions in the fork at what's deployed today, until the
+  # fork's upstream sync (sul-dlss/folio-helm-v2#23) is done; csp-11 moves only images.
+  charts:
+    mgr-applications: 0.0.19
+    mgr-tenants: 0.0.19
+    mgr-tenant-entitlements: 0.0.19
+    platform-complete: 2.24.1

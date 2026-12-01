@@ -1,5 +1,35 @@
 # folio-eureka
 
+## folio-dev: ApplicationSet model
+folio-dev is deployed by Argo CD ApplicationSets instead of hand-applied Applications. The other namespaces still use the sections below until they migrate. See [ApplicationSet Model for FOLIO](https://docs.google.com/document/d/12-kTDDKl5Vm3-FO13JugdyuqIZ4YJEbY_Lf7VSfG4fI/edit).
+
+Everything comes from git; nothing is applied by hand except the root Application:
+- `releases/<release>/release.yaml` names a FOLIO release; `resolve_release.py` pins it in `releases/<release>/release.lock.yaml`.
+- `folio-dev/release.yaml` names the release folio-dev runs, the modules it leaves out, and `replicas: prod | single`.
+- `folio-dev/argocd/` holds the root Application, the three ApplicationSets (`folio-applications`, `folio-eureka-components`, `folio-dependencies`) and the infrastructure Applications (vault, mail, folio-secrets, folio-cronjobs, folio-listenerset, folio-security-policy).
+
+### Change versions or values
+```
+python ./resolve_release.py R1-2025-csp-11        # after editing releases/<release>/release.yaml or folio-dev/release.yaml
+python ./create_module_values.py -n folio-dev      # writes modules/*/overrides.yaml from the lock
+python ./create_applications.py -n folio-dev       # writes module.yaml, component.yaml, version.yaml, common/sidecar_version.yaml
+```
+Commit everything and open a pull request. Don't edit the generated files by hand. Put changes to different sets (dependencies, components, applications) in separate pull requests, merged in that order.
+
+### Merge, then watch the rollout
+- **Applications** (backend, edge and Stripes modules): RollingSync syncs out-of-sync apps by tier (required, optional, edge, then ui), at most 10 at a time. A Degraded app stops the later steps; fix it, or sync it by hand, and the rollout continues.
+- **Components** (kong, keycloak, mgr-*) and **dependencies** (kafka, opensearch): sync by hand in the Argo CD UI, one at a time.
+- The ApplicationSets never delete an Application. To remove a module, delete its `module.yaml` and then its Application by hand.
+
+### Bootstrap (once)
+```
+kubectl --context stanford-test -n folio-dev apply -f folio-dev/argocd/root-app.yaml
+```
+Sync the root Application by hand. It never prunes.
+
+### Entitlement
+`eureka_deployment_flow.py -n folio-dev` reads the trimmed descriptors in `folio-dev/descriptors/` (one file per application, e.g. `folio-dev/descriptors/app-platform-minimal.json`).
+
 ## Version Management
 To get the versions of the modules for Eureka, select the appropriate flower release tag from [folio-org/platform-lsp](https://github.com/folio-org/platform-lsp). Find the app versions from the install-applications.json file and then select the versioned tag from the corresponding application name folio-org repository. Update the deployment specification versions of folio-module-sidecar, keycloak, kong, mgr-applications, mgr-tenants, and mgr-tenant-entitlements based on the versions in platform-lsp/management-modules.json file for the flower release tag.
 

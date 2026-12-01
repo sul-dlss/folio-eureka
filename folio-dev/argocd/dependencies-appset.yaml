@@ -1,0 +1,54 @@
+# Dependencies (Kafka, OpenSearch), from the hand-maintained
+# folio-dev/dependencies/*/dependency.yaml.
+# No rollout strategy: the generated Applications are synced by hand, one at a time.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: folio-dependencies
+  namespace: folio-dev
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false   # deleting a set deletes its Applications
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - git:
+        repoURL: https://github.com/sul-dlss/folio-eureka
+        revision: main
+        files:
+          - path: folio-dev/dependencies/*/dependency.yaml
+  syncPolicy:
+    applicationsSync: create-update   # never delete a generated Application
+    preserveResourcesOnDeletion: true # keep the workloads if an Application is deleted
+  template:
+    metadata:
+      name: '{{ .name }}'
+      labels:
+        type: dependency
+        descriptor-name: '{{ .descriptorName }}'
+    spec:
+      project: folio-dev
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: folio-dev
+      sources: []
+  templatePatch: |
+    spec:
+      sources:
+        - repoURL: '{{ .repoURL }}'
+          chart: '{{ .chart }}'
+          targetRevision: '{{ .chartVersion }}'
+          helm:
+            skipCrds: {{ .skipCrds }}
+            valueFiles:
+            {{- range .valueFiles }}
+              - '{{ . }}'
+            {{- end }}
+        - ref: values
+          repoURL: https://github.com/sul-dlss/folio-eureka
+          targetRevision: main
+        {{- if .extraManifestsPath }}
+        - repoURL: https://github.com/sul-dlss/folio-eureka
+          targetRevision: main
+          path: '{{ .extraManifestsPath }}'
+        {{- end }}

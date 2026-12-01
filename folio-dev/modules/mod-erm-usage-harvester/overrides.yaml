@@ -10,7 +10,7 @@ eureka:
     value: 'true'
 image:
   repository: folioorg/mod-erm-usage-harvester
-  tag: 5.1.1
+  tag: 5.1.3
 integrations:
   db:
     enabled: true

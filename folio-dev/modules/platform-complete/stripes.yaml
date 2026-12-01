@@ -1,0 +1,38 @@
+# The tag is the fork build's fixed <branch>-<short SHA> tag (sul-dlss/folio-platform-lsp);
+# a UI change is a push to the branch, then a pull request here that bumps the tag.
+image:
+  pullPolicy: IfNotPresent
+  repository: ghcr.io/sul-dlss/folio-platform-lsp
+  tag: R1-2025-csp-11-eureka-dev-626c7e8
+
+deploymentStrategy: RollingUpdate
+startupProbeEnabled : true
+livenessProbeEnabled : true
+readinessProbeEnabled : true
+
+extraDeploy:
+  - |
+    apiVersion: gateway.networking.k8s.io/v1
+    kind: HTTPRoute
+    metadata:
+      name: platform-complete-backend
+      namespace: folio-dev
+      labels:
+        access: cors-ip-allowlist
+    spec:
+      rules:
+      - backendRefs:
+        - name: platform-complete
+          port: 80
+        matches:
+          - path:
+              type: PathPrefix
+              value: /
+      hostnames:
+      - folio-dev.stanford.edu
+      parentRefs:
+      - group: gateway.networking.k8s.io
+        kind: ListenerSet
+        name: folio-dev-listeners
+        namespace: folio-dev
+        sectionName: folio-dev

@@ -1,0 +1,36 @@
+# R1-2025-csp-7 (Sunflower): what all four namespaces run today.
+#
+# The platform-lsp tag has no platform-descriptor.json, and the app tags have no
+# application.lock.json, so each app's descriptor is the committed file that was
+# registered by hand (copied from <ns>/application-descriptor-*.json, identical in
+# all four namespaces). These copies are already trimmed: app-platform-complete
+# leaves out mod-remote-storage and app-edge-complete keeps only connexion, ncip
+# and sip2. app-platform-complete also carries mod-source-record-manager 3.10.12,
+# from a later CSP; the override below records that.
+#
+# This lock exists only so each namespace can adopt the ApplicationSet model with
+# no rollout. See "Releases and the lock file" in ApplicationSet Model for FOLIO:
+# https://docs.google.com/document/d/12-kTDDKl5Vm3-FO13JugdyuqIZ4YJEbY_Lf7VSfG4fI/edit
+apps:
+  - {name: app-platform-minimal, version: 2.0.52, required: true, descriptor: releases/R1-2025-csp-7/descriptors/app-platform-minimal.json}
+  - {name: app-platform-complete, version: 2.5.10, required: true, descriptor: releases/R1-2025-csp-7/descriptors/app-platform-complete.json}
+  - {name: app-acquisitions, version: 1.0.29, descriptor: releases/R1-2025-csp-7/descriptors/app-acquisitions.json}
+  - {name: app-bulk-edit, version: 1.0.10, descriptor: releases/R1-2025-csp-7/descriptors/app-bulk-edit.json}
+  - {name: app-edge-complete, version: 2.0.16, descriptor: releases/R1-2025-csp-7/descriptors/app-edge-complete.json}
+  - {name: app-erm-usage, version: 2.0.5, descriptor: releases/R1-2025-csp-7/descriptors/app-erm-usage.json}
+  - {name: app-fqm, version: 1.0.15, descriptor: releases/R1-2025-csp-7/descriptors/app-fqm.json}
+  - {name: app-linked-data, version: 1.1.7, descriptor: releases/R1-2025-csp-7/descriptors/app-linked-data.json}
+  - {name: app-marc-migrations, version: 2.0.5, descriptor: releases/R1-2025-csp-7/descriptors/app-marc-migrations.json}
+  - {name: app-mosaic, version: 1.0.1, descriptor: releases/R1-2025-csp-7/descriptors/app-mosaic.json}
+  - {name: app-reading-room, version: 2.0.2, descriptor: releases/R1-2025-csp-7/descriptors/app-reading-room.json}
+  - {name: app-z3950, version: 1.0.1, descriptor: releases/R1-2025-csp-7/descriptors/app-z3950.json}
+eurekaComponents:
+  folio-kong: 3.9.2
+  folio-keycloak: 26.5.2
+  folio-module-sidecar: 3.0.19
+  mgr-applications: 3.0.6
+  mgr-tenants: 3.0.6
+  mgr-tenant-entitlements: 3.1.10
+chartsFromApplications: true      # chart versions from today's <ns>/modules/*/application.yaml
+overrides:
+  modules: {mod-source-record-manager: 3.10.12}   # already in the committed descriptor
