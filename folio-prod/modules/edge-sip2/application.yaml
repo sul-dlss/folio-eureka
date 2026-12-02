@@ -2,7 +2,7 @@ apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
   labels:
-    application: app-edge-complete-2.0.16
+    application: app-edge-complete-2.1.0
     type: edge
   name: edge-sip2
   namespace: folio-prod
