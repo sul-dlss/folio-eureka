@@ -4,7 +4,7 @@ global:
 image:
   registry: folioorg
   repository: folio-keycloak
-  tag: 26.5.2
+  tag: 26.8.1
   pullPolicy: Always
 auth:
   adminUser: admin
@@ -86,17 +86,19 @@ extraEnvVars:
         key: KC_BOOTSTRAP_ADMIN_PASSWORD
   - name: BASE_LOGO_FILES_URL
     value: "http://folio-test.stanford.edu"
-  # Keeps the chart's env-vars ConfigMap JAVA_OPTS_APPEND (jgroups clustering); env overrides envFrom
+  # Overrides the chart's env-vars ConfigMap JAVA_OPTS_APPEND (env wins over envFrom), which still sets
+  # -Djgroups.dns.query for DNS_PING. Clustering now uses jdbc-ping (cache.stack below), so it is dropped.
   - name: JAVA_OPTS_APPEND
-    value: "-Djgroups.dns.query=keycloak-headless.folio-test.svc.cluster.local -XX:-UseBASE64Intrinsics"
+    value: "-XX:-UseBASE64Intrinsics"
   # Standard Keycloak option (--db-url-properties / KC_DB_URL_PROPERTIES), not a chart value.
   # Neither the Bitnami chart nor folio-keycloak's start.sh sets db-url, so Keycloak builds the
   # JDBC URL from its postgres template and appends this value verbatim (must start with "?"):
   #   jdbc:postgresql://<KC_DB_URL_HOST>:<KC_DB_URL_PORT>/<KC_DB_URL_DATABASE><KC_DB_URL_PROPERTIES>
   # Timeouts are in seconds (pgjdbc). socketTimeout=120 fails hung connections in ~2 min instead of
-  # ~15 min of TCP retransmits (folio-prod outage 2026-11-23). Revisit for Keycloak upgrades (#226).
+  # ~15 min of TCP retransmits (folio-prod outage 2026-11-23). Raised to 600 for the 26.8.1 upgrade so
+  # Keycloak's startup schema migrations aren't cut off; restore 120 once all pods are up (#226).
   - name: KC_DB_URL_PROPERTIES
-    value: "?connectTimeout=10&socketTimeout=120&tcpKeepAlive=true"
+    value: "?connectTimeout=10&socketTimeout=600&tcpKeepAlive=true"
 proxy: "edge"
 replicaCount: 3
 resources:
@@ -115,6 +117,11 @@ externalDatabase:
   existingSecretUserKey: KC_DB_USERNAME
   existingSecretPasswordKey: KC_DB_PASSWORD
   name: "keycloak" 
+# Keycloak's supported jdbc-ping discovery (folio-keycloak 26.5.4+, KEYCLOAK-111). start.sh passes
+# --cache-stack=jdbc-ping itself; this keeps the chart's KC_CACHE_STACK env consistent with it.
+# No rolling update across this change: stop all pods before starting the new version.
+cache:
+  stack: jdbc-ping
 logging:
   output: default
   level: DEBUG
