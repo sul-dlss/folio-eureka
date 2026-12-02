@@ -16,11 +16,11 @@ applications:
     version: 1.0.10
   app-edge-complete:
     descriptor: releases/R1-2025-csp-7/descriptors/app-edge-complete.json
-    id: app-edge-complete-2.0.16
+    id: app-edge-complete-2.1.0
     required: false
-    sha256: ef3cdbc117ef4a799352d1daab5c24ba32d28e51b4f777acb8250e66df3eaec0
+    sha256: 3c240781923e329aa2f8511cb526514e74072cc14d2090d9d7ed3ea9bda46bdd
     source: committed:releases/R1-2025-csp-7/descriptors/app-edge-complete.json
-    version: 2.0.16
+    version: 2.1.0
   app-erm-usage:
     descriptor: releases/R1-2025-csp-7/descriptors/app-erm-usage.json
     id: app-erm-usage-2.0.5
@@ -90,9 +90,9 @@ charts:
 dependencies: {}
 eurekaComponents:
   folio-keycloak:
-    version: 26.5.2
+    version: 26.8.1
   folio-kong:
-    version: 3.9.2
+    version: 3.9.9
   folio-module-sidecar:
     version: 3.0.19
   mgr-applications:
@@ -107,21 +107,21 @@ eurekaComponents:
 modules:
   edge-connexion:
     app: app-edge-complete
-    appId: app-edge-complete-2.0.16
+    appId: app-edge-complete-2.1.0
     chartVersion: 1.2.0
     tier: edge
     type: edge
-    version: 1.4.1
+    version: 1.5.1
   edge-ncip:
     app: app-edge-complete
-    appId: app-edge-complete-2.0.16
+    appId: app-edge-complete-2.1.0
     chartVersion: 1.11.0
     tier: edge
     type: edge
     version: 1.10.3
   edge-sip2:
     app: app-edge-complete
-    appId: app-edge-complete-2.0.16
+    appId: app-edge-complete-2.1.0
     chartVersion: 3.2.0
     tier: edge
     type: edge
