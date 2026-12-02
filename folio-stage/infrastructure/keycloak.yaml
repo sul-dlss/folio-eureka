@@ -88,6 +88,10 @@ extraEnvVars:
   # -Djgroups.dns.query for DNS_PING. Clustering now uses jdbc-ping (cache.stack below), so it is dropped.
   - name: JAVA_OPTS_APPEND
     value: "-XX:-UseBASE64Intrinsics"
+  # Full JDBC URL (KC_DB_URL_PROPERTIES is ignored once db-url is set). targetServerType=any overrides
+  # Keycloak's default of primary, which fails behind Pgpool; Pgpool routes writes to the primary.
+  - name: KC_DB_URL
+    value: "jdbc:postgresql://$(KC_DB_URL_HOST):$(KC_DB_URL_PORT)/$(KC_DB_URL_DATABASE)?targetServerType=any"
 proxy: "edge"
 pdb:
   create: false
