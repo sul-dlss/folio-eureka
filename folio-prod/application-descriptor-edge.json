@@ -1,14 +1,14 @@
 {
-  "id": "app-edge-complete-2.0.16",
+  "id": "app-edge-complete-2.1.0",
   "name": "app-edge-complete",
-  "version": "2.0.16",
+  "version": "2.1.0",
   "description": "Application comprised of Folio edge modules",
   "platform": "complete",
   "modules":   [
         {
-      "id": "edge-connexion-1.4.1",
+      "id": "edge-connexion-1.5.1",
       "name": "edge-connexion",
-      "version": "1.4.1"
+      "version": "1.5.1"
     },
         {
       "id": "edge-sip2-3.4.3",
@@ -28,28 +28,52 @@
       "preRelease": null
   }],
   "moduleDescriptors":   [
-        {
-      "id": "edge-connexion-1.4.1",
+    {
+      "id": "edge-connexion-1.5.1",
       "name": "edge-connexion",
-      "provides": [      {
-        "id": "connexion",
-        "version": "1.0"
-      }],
-      "requires":       [
-                {
+      "requires": [
+        {
           "id": "login",
           "version": "7.0"
         },
-                {
+        {
           "id": "copycat-imports",
           "version": "1.0"
         },
-                {
+        {
           "id": "copycat-profiles",
           "version": "1.0"
         }
       ],
-      "permissionSets": []
+      "provides": [
+        {
+          "id": "connexion",
+          "version": "1.0"
+        }
+      ],
+      "permissionSets": [],
+      "launchDescriptor": {
+        "dockerImage": "folioorg/edge-connexion:1.5.1",
+        "dockerPull": true,
+        "env": [
+          {
+            "name": "JAVA_OPTIONS",
+            "value": "-XX:MaxRAMPercentage=66.0"
+          }
+        ],
+        "dockerArgs": {
+          "HostConfig": {
+            "Memory": 35913941,
+            "PortBindings": {
+              "8081/tcp": [
+                {
+                  "HostPort": "%p"
+                }
+              ]
+            }
+          }
+        }
+      }
     },
         {
       "id": "edge-sip2-3.4.3",

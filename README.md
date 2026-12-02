@@ -64,6 +64,33 @@ kubectl -n ${namespace} apply -f folio-eureka-pod.yaml
 TOKEN=$(curl -sX POST -d client_id="folio-backend-admin-client" -d client_secret="$KC_ADMIN_CLIENT_SECRET" -d grant_type="client_credentials" "$KC_URL/realms/master/protocol/openid-connect/token" | jq -r '.access_token')
 ```
 
+### The kc-admin-api client scope (Keycloak 26.8.2+)
+Since Keycloak 26.8.2 (folio-keycloak 26.8.1), the Admin REST API (`/admin/realms/...`, in any realm) accepts a
+token only if the client that issued it has the built-in `kc-admin-api` client scope. Otherwise it returns 401.
+Keycloak's own clients (`admin-cli`, `security-admin-console`) get the scope during the upgrade, so logging in to the
+admin console still works. folio-keycloak's `setup-admin-client.sh` adds the scope to `folio-backend-admin-client` at
+every Keycloak startup. mgr-* and mod-*-keycloak use that client for their Admin API calls, and so do the recipes in
+this README.
+
+If Admin API calls with the token above return 401, check the client's default scopes. Use an `admin-cli` token
+from the bootstrap admin user, the `KC_BOOTSTRAP_ADMIN_USERNAME`/`KC_BOOTSTRAP_ADMIN_PASSWORD` keys of the
+`keycloak-credentials` secret, which works even when folio-backend-admin-client is the broken one:
+```
+ADMIN_TOKEN=$(curl -sX POST -d client_id="admin-cli" -d username="$KC_ADMIN_USER" -d password="$KC_ADMIN_PASSWORD" -d grant_type="password" "$KC_URL/realms/master/protocol/openid-connect/token" | jq -r '.access_token')
+CLIENT_UUID=$(curl -s "$KC_URL/admin/realms/master/clients?clientId=folio-backend-admin-client" -H "Authorization: Bearer $ADMIN_TOKEN" | jq -r '.[0].id')
+curl -s "$KC_URL/admin/realms/master/clients/$CLIENT_UUID/default-client-scopes" -H "Authorization: Bearer $ADMIN_TOKEN" | jq -r '.[].name'
+```
+If `kc-admin-api` isn't listed, assign it. Use the Admin API or the admin console, not a direct database edit,
+because running Keycloak nodes keep serving the cached client:
+```
+SCOPE_ID=$(curl -s "$KC_URL/admin/realms/master/client-scopes" -H "Authorization: Bearer $ADMIN_TOKEN" | jq -r '.[] | select(.name=="kc-admin-api") | .id')
+curl -sX PUT "$KC_URL/admin/realms/master/clients/$CLIENT_UUID/default-client-scopes/$SCOPE_ID" -H "Authorization: Bearer $ADMIN_TOKEN"
+```
+Then get a new `TOKEN` from folio-backend-admin-client. This one should return 200:
+```
+curl -s -o /dev/null -w '%{http_code}\n' "$KC_URL/admin/realms/master" -H "Authorization: Bearer $TOKEN"
+```
+
 ### Expand the access token lifespan
 ```
 curl -sX PUT "$KC_URL/admin/realms/master" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d'{"accessTokenLifespan": "3600", "ssoSessionIdleTimeout": "3600"}'
