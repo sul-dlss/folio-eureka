@@ -94,9 +94,11 @@ dependencies:
   postgres: '>=16.0'
 eurekaComponents:
   folio-keycloak:
-    version: 26.8.0
+    override: replaces 26.8.0
+    version: 26.8.1
   folio-kong:
-    version: 3.9.8
+    override: replaces 3.9.8
+    version: 3.9.9
   folio-module-sidecar:
     version: 3.0.21
   mgr-applications:
@@ -120,9 +122,10 @@ modules:
     app: app-edge-complete
     appId: app-edge-complete-2.0.19
     chartVersion: 1.2.0
+    override: github:folio-org/app-edge-complete@v2.2.8/application.lock.json
     tier: edge
     type: edge
-    version: 1.4.1
+    version: 1.5.1
   edge-courses:
     app: app-edge-complete
     appId: app-edge-complete-2.0.19

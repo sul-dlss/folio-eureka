@@ -8,6 +8,15 @@ extraApps:                        # not in the platform-descriptor
   - {name: app-mosaic, version: 1.0.1}
   - {name: app-z3950, version: 1.0.1, descriptor: releases/extra-apps/app-z3950.json}
 overrides:
+  # Security patches (sul-dlss/folio-eureka#231), newer than csp-11 ships: the same versions as
+  # folio-test, folio-stage and folio-prod. Keycloak can't be rolled back after its schema migration.
+  eurekaComponents:
+    folio-keycloak: 26.8.1
+    folio-kong: 3.9.9
+  modules:
+    # edge-connexion 1.5.1's descriptor comes from upstream app-edge-complete 2.2.8 (which itself
+    # needs platform-complete 3.3); it requires the same interfaces as 1.4.1.
+    edge-connexion: {version: 1.5.1, from: app-edge-complete-2.2.8}
   # Hold the charts that have newer versions in the fork at what's deployed today, until the
   # fork's upstream sync (sul-dlss/folio-helm-v2#23) is done; csp-11 moves only images.
   charts:

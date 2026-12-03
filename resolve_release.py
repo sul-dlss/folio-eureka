@@ -194,6 +194,20 @@ def apply_module_overrides(release, descriptors):
     return applied
 
 
+def apply_component_overrides(release, components):
+    """Apply overrides.eurekaComponents (e.g. a security patch newer than the release ships).
+
+    Changes `components` in place and returns {name: "replaces <version>"} for the lock.
+    """
+    applied = {}
+    for name, version in ((release.get("overrides") or {}).get("eurekaComponents") or {}).items():
+        if name not in components:
+            raise ResolveError(f"overrides.eurekaComponents: {name} is not an eureka component of this release")
+        applied[name] = f"replaces {components[name]}"
+        components[name] = str(version)
+    return applied
+
+
 # ---------------------------------------------------------------- chart versions
 
 def charts_from_applications(names):
@@ -317,6 +331,7 @@ def resolve(release_id, allow_drop=False, refresh_charts=False):
     previous_lock = yaml.safe_load(lock_path.read_text()) if lock_path.exists() else None
     release = load_release(release_id)
     apps, components, dependencies, platform_ref = release_apps(release_id, release)
+    component_overrides = apply_component_overrides(release, components)
 
     # 1. descriptors
     descriptors, raw, app_lock = {}, {}, {}
@@ -374,6 +389,8 @@ def resolve(release_id, allow_drop=False, refresh_charts=False):
     component_lock = {}
     for name, version in components.items():
         component_lock[name] = {"version": version}
+        if name in component_overrides:
+            component_lock[name]["override"] = component_overrides[name]
         if name in charts:
             component_lock[name]["chartVersion"] = charts[name]
     stripes = {"chart": STRIPES_CHART, "chartVersion": charts[STRIPES_CHART]} if STRIPES_CHART in charts else None

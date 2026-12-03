@@ -74,9 +74,14 @@ extraEnvVars:
         key: KC_DB_USERNAME
   - name: BASE_LOGO_FILES_URL
     value: "http://folio-dev.stanford.edu"
-  # Keeps the chart's env-vars ConfigMap JAVA_OPTS_APPEND (jgroups clustering); env overrides envFrom
+  # Overrides the chart's env-vars ConfigMap JAVA_OPTS_APPEND (env wins over envFrom), which still sets
+  # -Djgroups.dns.query for DNS_PING. Clustering now uses jdbc-ping (cache.stack below), so it is dropped.
   - name: JAVA_OPTS_APPEND
-    value: "-Djgroups.dns.query=keycloak-headless.folio-dev.svc.cluster.local -XX:-UseBASE64Intrinsics"
+    value: "-XX:-UseBASE64Intrinsics"
+  # Full JDBC URL (KC_DB_URL_PROPERTIES is ignored once db-url is set). targetServerType=any overrides
+  # Keycloak's default of primary, which fails behind Pgpool; Pgpool routes writes to the primary.
+  - name: KC_DB_URL
+    value: "jdbc:postgresql://$(KC_DB_URL_HOST):$(KC_DB_URL_PORT)/$(KC_DB_URL_DATABASE)?targetServerType=any"
 proxy: "edge"
 pdb:
   create: false
@@ -95,7 +100,12 @@ externalDatabase:
   existingSecret: keycloak-credentials
   existingSecretUserKey: KC_DB_USERNAME
   existingSecretPasswordKey: KC_DB_PASSWORD
-  name: "keycloak" 
+  name: "keycloak"
+# Keycloak's supported jdbc-ping discovery (folio-keycloak 26.5.4+, KEYCLOAK-111). start.sh passes
+# --cache-stack=jdbc-ping itself; this keeps the chart's KC_CACHE_STACK env consistent with it.
+# No rolling update across this change: stop all pods before starting the new version.
+cache:
+  stack: jdbc-ping
 logging:
   output: default
   level: DEBUG
