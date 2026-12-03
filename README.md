@@ -72,23 +72,10 @@ admin console still works. folio-keycloak's `setup-admin-client.sh` adds the sco
 every Keycloak startup. mgr-* and mod-*-keycloak use that client for their Admin API calls, and so do the recipes in
 this README.
 
-If Admin API calls with the token above return 401, check the client's default scopes. Use an `admin-cli` token
-from the bootstrap admin user, the `KC_BOOTSTRAP_ADMIN_USERNAME`/`KC_BOOTSTRAP_ADMIN_PASSWORD` keys of the
-`keycloak-credentials` secret, which works even when folio-backend-admin-client is the broken one:
-```
-ADMIN_TOKEN=$(curl -sX POST -d client_id="admin-cli" -d username="$KC_ADMIN_USER" -d password="$KC_ADMIN_PASSWORD" -d grant_type="password" "$KC_URL/realms/master/protocol/openid-connect/token" | jq -r '.access_token')
-CLIENT_UUID=$(curl -s "$KC_URL/admin/realms/master/clients?clientId=folio-backend-admin-client" -H "Authorization: Bearer $ADMIN_TOKEN" | jq -r '.[0].id')
-curl -s "$KC_URL/admin/realms/master/clients/$CLIENT_UUID/default-client-scopes" -H "Authorization: Bearer $ADMIN_TOKEN" | jq -r '.[].name'
-```
-If `kc-admin-api` isn't listed, assign it. Use the Admin API or the admin console, not a direct database edit,
-because running Keycloak nodes keep serving the cached client:
-```
-SCOPE_ID=$(curl -s "$KC_URL/admin/realms/master/client-scopes" -H "Authorization: Bearer $ADMIN_TOKEN" | jq -r '.[] | select(.name=="kc-admin-api") | .id')
-curl -sX PUT "$KC_URL/admin/realms/master/clients/$CLIENT_UUID/default-client-scopes/$SCOPE_ID" -H "Authorization: Bearer $ADMIN_TOKEN"
-```
-Then get a new `TOKEN` from folio-backend-admin-client. This one should return 200:
+To check it, get a `TOKEN` as above. This should return 200, and the token's scopes should include `kc-admin-api`:
 ```
 curl -s -o /dev/null -w '%{http_code}\n' "$KC_URL/admin/realms/master" -H "Authorization: Bearer $TOKEN"
+echo "$TOKEN" | cut -d. -f2 | tr '_-' '/+' | base64 -d 2>/dev/null | jq -r '.scope'
 ```
 
 ### Expand the access token lifespan
