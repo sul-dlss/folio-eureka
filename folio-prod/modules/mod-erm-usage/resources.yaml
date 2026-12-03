@@ -1,7 +1,7 @@
 resources:
   requests:
-    cpu: 150m
+    cpu: 200m
     memory: 2550M
   limits:
-    cpu: 300m
+    cpu: 600m
     memory: 2800M
