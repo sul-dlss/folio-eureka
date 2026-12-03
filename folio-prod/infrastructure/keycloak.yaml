@@ -90,15 +90,13 @@ extraEnvVars:
   # -Djgroups.dns.query for DNS_PING. Clustering now uses jdbc-ping (cache.stack below), so it is dropped.
   - name: JAVA_OPTS_APPEND
     value: "-XX:-UseBASE64Intrinsics"
-  # Standard Keycloak option (--db-url-properties / KC_DB_URL_PROPERTIES), not a chart value.
-  # Neither the Bitnami chart nor folio-keycloak's start.sh sets db-url, so Keycloak builds the
-  # JDBC URL from its postgres template and appends this value verbatim (must start with "?"):
-  #   jdbc:postgresql://<KC_DB_URL_HOST>:<KC_DB_URL_PORT>/<KC_DB_URL_DATABASE><KC_DB_URL_PROPERTIES>
+  # Full JDBC URL (KC_DB_URL_PROPERTIES is ignored once db-url is set). targetServerType=any overrides
+  # Keycloak's default of primary, which fails behind Pgpool; Pgpool routes writes to the primary.
   # Timeouts are in seconds (pgjdbc). socketTimeout=120 fails hung connections in ~2 min instead of
   # ~15 min of TCP retransmits (folio-prod outage 2026-11-23). Raised to 600 for the 26.8.1 upgrade so
   # Keycloak's startup schema migrations aren't cut off; restore 120 once all pods are up (#226).
-  - name: KC_DB_URL_PROPERTIES
-    value: "?connectTimeout=10&socketTimeout=600&tcpKeepAlive=true"
+  - name: KC_DB_URL
+    value: "jdbc:postgresql://$(KC_DB_URL_HOST):$(KC_DB_URL_PORT)/$(KC_DB_URL_DATABASE)?targetServerType=any&connectTimeout=10&socketTimeout=600&tcpKeepAlive=true"
 proxy: "edge"
 replicaCount: 3
 resources:
