@@ -1,0 +1,4 @@
+extraEnvVars:
+  # Overrides value from db-credentials so long-running eUsage report exports release pool connections sooner.
+  - name: DB_QUERYTIMEOUT
+    value: "120000"

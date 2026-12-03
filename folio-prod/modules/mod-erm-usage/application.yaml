@@ -22,6 +22,7 @@ spec:
       - $values/folio-prod/common/db_check.yaml
       - $values/folio-prod/modules/mod-erm-usage/replicas.yaml
       - $values/folio-prod/common/java_opts.yaml
+      - $values/folio-prod/modules/mod-erm-usage/extra_env.yaml
     repoURL: https://sul-dlss.github.io/folio-helm-v2
     targetRevision: 4.7.0
   - ref: values
