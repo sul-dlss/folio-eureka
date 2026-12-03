@@ -10,7 +10,7 @@ eureka:
     value: 'false'
 image:
   repository: folioorg/mod-orders
-  tag: 13.0.10
+  tag: 13.0.11
 integrations:
   db:
     enabled: true

@@ -10,7 +10,7 @@ eureka:
     value: 'false'
 image:
   repository: folioorg/mod-source-record-storage
-  tag: 5.10.15
+  tag: 5.10.16
 integrations:
   db:
     enabled: true

@@ -1,6 +1,9 @@
+# Memory is set here because common/resources.yaml now applies first (values layer); these
+# are the chart defaults mod-event-config has always run with.
 resources:
   requests:
     cpu: 10m
+    memory: 256Mi
   limits:
     cpu: 50m
-
+    memory: 384Mi

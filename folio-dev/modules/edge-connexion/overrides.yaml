@@ -10,7 +10,7 @@ eureka:
     value: 'false'
 image:
   repository: folioorg/edge-connexion
-  tag: 1.4.1
+  tag: 1.5.1
 integrations:
   eureka-edge:
     enabled: false
