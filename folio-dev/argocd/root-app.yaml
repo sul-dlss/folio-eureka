@@ -1,0 +1,24 @@
+# The folio-dev root Application. Apply it once by hand:
+#   kubectl --context stanford-test -n folio-dev apply -f folio-dev/argocd/root-app.yaml
+# After that it manages everything under folio-dev/argocd/, including this file.
+# It's synced by hand, never prunes, and has no resources finalizer, so deleting it doesn't
+# cascade to anything it manages. See "Layout and bootstrap" in ApplicationSet Model for FOLIO:
+# https://docs.google.com/document/d/12-kTDDKl5Vm3-FO13JugdyuqIZ4YJEbY_Lf7VSfG4fI/edit
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: folio-root
+  namespace: folio-dev
+  labels:
+    type: root
+spec:
+  project: folio-dev
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: folio-dev
+  source:
+    repoURL: https://github.com/sul-dlss/folio-eureka
+    targetRevision: main
+    path: folio-dev/argocd
+    directory:
+      recurse: true

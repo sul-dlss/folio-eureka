@@ -1,0 +1,160 @@
+name: Regenerate
+
+# Regenerates the files of the one namespace a pull request changes (resolve_release.py -n <ns>,
+# then both generators) and commits them to the pull request's branch. It never touches a
+# cluster: Argo CD deploys from main after the merge. See "CI checks" in ApplicationSet Model
+# for FOLIO: https://docs.google.com/document/d/12-kTDDKl5Vm3-FO13JugdyuqIZ4YJEbY_Lf7VSfG4fI/edit
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  # Rerun on a pull request's branch. Once this file is on main, the job also dispatches itself
+  # after it pushes, because a push made with GITHUB_TOKEN starts no workflow.
+  workflow_dispatch:
+
+permissions:
+  contents: write   # push the regenerated files
+  actions: write    # dispatch the rerun on the pushed commit
+  pull-requests: read
+
+concurrency:
+  group: regenerate-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+env:
+  BRANCH: ${{ github.head_ref || github.ref_name }}
+  BOT_NAME: github-actions[bot]
+  BOT_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+  NAMESPACES: folio-dev folio-test folio-stage folio-prod
+  PYTHONDONTWRITEBYTECODE: "1"
+
+jobs:
+  regenerate:
+    name: Regenerate and check
+    # A fork's branch can't be pushed to; pull requests here come from this repo's own branches.
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.BRANCH }}
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - run: pip install pyyaml==6.0.2
+
+      - name: Find the namespace this pull request changes
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.base_ref }}
+        run: |
+          if [ "$BRANCH" = "${{ github.event.repository.default_branch }}" ]; then
+            echo "::error::Run this on a pull request's branch, not on $BRANCH."
+            exit 1
+          fi
+          if [ -z "$BASE" ]; then
+            BASE=$(gh pr view "$BRANCH" --json baseRefName --jq .baseRefName)
+          fi
+          base_sha=$(git merge-base "origin/$BASE" HEAD)
+          echo "base_sha=$base_sha" >> "$GITHUB_OUTPUT"
+          changed=$(git diff --name-only "$base_sha" HEAD)
+          touched=""
+          for ns in $NAMESPACES; do
+            if [ -f "$ns/release.yaml" ] && grep -q "^$ns/" <<<"$changed"; then
+              touched="$touched $ns"
+            fi
+          done
+          touched=$(echo $touched)
+          if [ "$(wc -w <<<"$touched")" -gt 1 ]; then
+            echo "::error::This pull request changes files in more than one namespace ($touched). Each merge should deploy to one namespace, so split it into one pull request per namespace."
+            exit 1
+          fi
+          echo "namespace=$touched" >> "$GITHUB_OUTPUT"
+          echo "Namespace: ${touched:-none}"
+
+      - name: Regenerate the namespace's files
+        if: steps.scope.outputs.namespace != ''
+        env:
+          NS: ${{ steps.scope.outputs.namespace }}
+        run: |
+          python resolve_release.py -n "$NS"
+          python create_module_values.py -n "$NS"
+          python create_applications.py -n "$NS"
+
+      - name: Commit the regenerated files
+        id: commit
+        if: steps.scope.outputs.namespace != ''
+        env:
+          NS: ${{ steps.scope.outputs.namespace }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add -A -- "$NS/release.lock.yaml" "$NS/descriptors" "$NS/common/sidecar_version.yaml" \
+            ":(glob)$NS/modules/*/module.yaml" ":(glob)$NS/modules/*/overrides.yaml" \
+            ":(glob)$NS/components/*/component.yaml" ":(glob)$NS/components/*/version.yaml"
+          stray=$( { git diff --name-only; git ls-files --others --exclude-standard; } )
+          if [ -n "$stray" ]; then
+            echo "::error::The generators changed files outside the generated paths:"; echo "$stray"
+            exit 1
+          fi
+          if git diff --cached --quiet; then
+            echo "Generated files are up to date."
+            exit 0
+          fi
+          {
+            echo "### Regenerated in $NS"
+            git diff --cached --name-only | sed 's/^/- /'
+          } >> "$GITHUB_STEP_SUMMARY"
+          git -c user.name="$BOT_NAME" -c user.email="$BOT_EMAIL" \
+            commit -q -m "Regenerates $NS's files from its release."
+          git push origin "HEAD:$BRANCH"
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+          gh workflow run regenerate.yaml --ref "$BRANCH" \
+            || echo "::notice::Couldn't dispatch a rerun on the pushed commit (this workflow isn't on the default branch yet)."
+
+      - name: Check the other namespaces' generated files
+        env:
+          NS: ${{ steps.scope.outputs.namespace }}
+        run: |
+          for ns in $NAMESPACES; do
+            [ -f "$ns/release.yaml" ] && [ "$ns" != "$NS" ] || continue
+            python create_module_values.py -n "$ns" > /dev/null
+            python create_applications.py -n "$ns" > /dev/null
+            if ! git diff --quiet -- "$ns" || [ -n "$(git ls-files --others --exclude-standard -- "$ns")" ]; then
+              echo "::warning::$ns's generated files would change with this pull request's scripts. They'll be regenerated in $ns's next pull request; check that diff."
+              git checkout -q -- "$ns"
+              git clean -fdq -- "$ns"
+            fi
+          done
+
+      - name: Summarize what merging deploys
+        if: always()
+        env:
+          NS: ${{ steps.scope.outputs.namespace }}
+          BASE_SHA: ${{ steps.scope.outputs.base_sha }}
+        run: |
+          {
+            echo "### What merging this deploys"
+            if [ -z "$NS" ]; then
+              echo "No namespace's files change, so merging deploys nothing."
+            else
+              changed=$(git diff --name-only "$BASE_SHA" HEAD -- "$NS")
+              kept=$(git diff --name-only --diff-filter=d "$BASE_SHA" HEAD -- "$NS")
+              modules=$(grep -oE "^$NS/modules/[^/]+/" <<<"$kept" | sort -u | wc -l | tr -d ' ')
+              echo "- **$NS**, the only namespace this pull request changes."
+              if grep -q "^$NS/common/" <<<"$changed"; then
+                echo "- \`$NS/common/\` changes: RollingSync can roll out every module."
+              fi
+              echo "- $modules module folder(s) change: RollingSync rolls those out by tier, at most 10 at a time."
+              for kind in components dependencies argocd infrastructure; do
+                list=$(grep -oE "^$NS/$kind/[^/]+" <<<"$kept" | sed "s|^$NS/$kind/||" | sort -u | paste -sd, - | sed 's/,/, /g')
+                [ -n "$list" ] && echo "- $kind: $list. Sync by hand in Argo CD."
+              done
+            fi
+            echo
+            echo "### Namespaces and their release files"
+            python resolve_release.py --status | sed 's/^/- /'
+          } >> "$GITHUB_STEP_SUMMARY"
