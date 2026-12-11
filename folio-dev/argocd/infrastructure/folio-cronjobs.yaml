@@ -5,6 +5,9 @@ metadata:
   namespace: folio-dev
   labels:
     type: infrastructure
+  annotations:
+    # A sync of the root app with Prune ticked can't delete this Application.
+    argocd.argoproj.io/sync-options: Prune=false
 spec:
   project: folio-dev
   destination:

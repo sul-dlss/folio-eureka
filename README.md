@@ -27,6 +27,7 @@ You can edit only the hand-written files and open a pull request. The **Regenera
 
 Then the workflow's **Check generated output** job checks the result with `check_namespace.py`:
 - the generated `module.yaml`, `component.yaml` and `dependency.yaml` files have every key, a valid tier and type, and value files that exist;
+- `<ns>/argocd/` still has the root app and the three ApplicationSets, and they and every infrastructure Application carry `Prune=false`;
 - every Application renders with `helm template` (or kustomize), and kubeconform accepts the output and `<ns>/argocd/`;
 - no container sets an env var twice, and no list setting is set in two of a module's value files (Helm keeps only the last);
 - the run summary diffs the rendered output against the pull request's base, once the namespace is on this model there. The full diff is in the run's artifacts.
@@ -51,6 +52,11 @@ folio-dev is on this model. `folio-dev/argocd/` holds the root Application, the 
 kubectl --context stanford-test -n folio-dev apply -f folio-dev/argocd/root-app.yaml
 ```
 Sync the root Application by hand. It never prunes.
+
+**Deleting on purpose.** The root Application, the ApplicationSets and the infrastructure Applications all carry `argocd.argoproj.io/sync-options: Prune=false`. A sync of the root app with Prune ticked can't delete them, and the Check generated output job fails if one goes missing from git. A deliberate delete still works:
+- **The root app:** `kubectl --context stanford-test -n folio-dev delete application folio-root`, or Delete in the Argo CD UI. It has no resources finalizer, so only the root Application goes. Re-apply `root-app.yaml` to bring it back.
+- **An infrastructure Application:** delete it the same way; its workloads keep running. Remove its file from `folio-dev/argocd/infrastructure/` in a pull request first, or the next root app sync recreates it.
+- **An ApplicationSet:** `kubectl --context stanford-test -n folio-dev delete applicationset <name>`. This also deletes its Applications, but their workloads keep running. Add `--cascade=orphan` to keep the Applications too. Remove its file in a pull request first.
 
 **Entitlement:** `eureka_deployment_flow.py -n folio-dev` reads the trimmed descriptors in `folio-dev/descriptors/`, one file per application (for example `folio-dev/descriptors/app-platform-minimal.json`).
 

@@ -11,6 +11,9 @@ metadata:
   namespace: folio-dev
   labels:
     type: root
+  annotations:
+    # A sync with Prune ticked can't delete the root app. Deleting it on purpose still works (README).
+    argocd.argoproj.io/sync-options: Prune=false
 spec:
   project: folio-dev
   destination:

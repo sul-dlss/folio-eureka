@@ -8,7 +8,8 @@
 
 schema   Every module.yaml, component.yaml and dependency.yaml has the keys the ApplicationSet
          templates in <ns>/argocd/ use (they run with missingkey=error), a tier and type that
-         RollingSync knows, and value files that exist.
+         RollingSync knows, and value files that exist. The root app and the three
+         ApplicationSets exist, and they and every infrastructure Application carry Prune=false.
 render   Renders each Application as Argo CD would: `helm template` with the Application's name
          as the release name and its value files in order, `kubectl kustomize` for a path with a
          kustomization.yaml, or the YAML files in a plain directory. Writes one file per
@@ -46,6 +47,7 @@ KINDS = {"modules": ("module.yaml", MODULE_KEYS), "components": ("component.yaml
 TIERS = {"required", "optional", "edge", "ui"}
 TYPE_FOR_TIER = {"required": "module", "optional": "module", "edge": "edge", "ui": "ui"}
 VALUES_PREFIX = "$values/"
+REQUIRED_ARGOCD = ["root-app.yaml", "applications-appset.yaml", "components-appset.yaml", "dependencies-appset.yaml"]
 
 
 class Errors:
@@ -120,8 +122,29 @@ def schema(root, ns):
             errs.error(f"{where}: extraManifestsPath {extra_path} has no kustomization.yaml")
     if not count:
         errs.error(f"{ns}: no module.yaml, component.yaml or dependency.yaml found")
+    check_argocd(root, ns, errs)
     print(f"{ns}: checked {count} files")
     errs.exit()
+
+
+def check_argocd(root, ns, errs):
+    """The root app and the ApplicationSets exist, and nothing the root app manages can be pruned.
+
+    A hand sync of the root app with Prune ticked would delete whatever is missing from git, so the
+    root app, the sets and every infrastructure Application carry Prune=false.
+    """
+    argocd = root / ns / "argocd"
+    required = [argocd / f for f in REQUIRED_ARGOCD]
+    for path in required:
+        if not path.is_file():
+            errs.error(f"{path.relative_to(root)} is missing; the namespace's root app or an ApplicationSet "
+                       f"would be lost (delete one on purpose with kubectl, as in the README)")
+    for path in [p for p in required if p.is_file()] + sorted((argocd / "infrastructure").glob("*.yaml")):
+        doc = yaml.safe_load(path.read_text()) or {}
+        options = ((doc.get("metadata") or {}).get("annotations") or {}).get("argocd.argoproj.io/sync-options", "")
+        if "Prune=false" not in [o.strip() for o in str(options).split(",")]:
+            errs.error(f"{path.relative_to(root)}: needs the annotation argocd.argoproj.io/sync-options: "
+                       f"Prune=false, so a root app sync with Prune ticked can't delete it")
 
 
 # ---------------------------------------------------------------- render
