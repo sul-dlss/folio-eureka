@@ -233,6 +233,7 @@ jobs:
           done
 
       - name: Diff the rendered output against the pull request's base
+        id: diff
         if: steps.which.outputs.namespaces != ''
         env:
           BASE_SHA: ${{ needs.regenerate.outputs.base_sha }}
@@ -249,11 +250,15 @@ jobs:
             python check_namespace.py diff --base "$RUNNER_TEMP/render/base/$ns" --head "$RUNNER_TEMP/render/head/$ns" \
               --out "$RUNNER_TEMP/render/$ns.diff" --summary "$GITHUB_STEP_SUMMARY"
           done
+          # check_namespace.py writes a .diff file only when the rendered output changes
+          if compgen -G "$RUNNER_TEMP/render/*.diff" > /dev/null; then
+            echo "has_diff=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Upload the rendered diff
-        if: steps.which.outputs.namespaces != ''
+        if: steps.diff.outputs.has_diff == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: rendered-diff
           path: ${{ runner.temp }}/render/*.diff
-          if-no-files-found: ignore
+          if-no-files-found: error

@@ -325,7 +325,8 @@ def diff(base, head, out, summary):
         removed = sum(1 for line in lines if line.startswith("-") and not line.startswith("---"))
         state = "added" if not old else "removed" if not new else "changed"
         rows.append(f"| {name} | {state} | +{added} / -{removed} |")
-    out.write_text("".join(full))
+    if full:  # no file when nothing changes, so there's nothing to upload
+        out.write_text("".join(full))
     with open(summary, "a") as s:
         if not rows:
             s.write("The rendered output doesn't change.\n")
