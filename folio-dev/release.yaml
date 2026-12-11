@@ -1,0 +1,18 @@
+# The FOLIO release this namespace runs. resolve_release.py writes folio-dev/descriptors/
+# from it, and the generators read it. See "Releases and the lock file" in
+# ApplicationSet Model for FOLIO:
+# https://docs.google.com/document/d/12-kTDDKl5Vm3-FO13JugdyuqIZ4YJEbY_Lf7VSfG4fI/edit
+release: R1-2025-csp-11
+exclude: []                       # apps of the release that this namespace doesn't deploy
+excludeModules:                   # modules of the chosen apps that this namespace doesn't deploy
+  - mod-remote-storage
+  - folio_remote-storage
+  - edge-caiasoft
+  - edge-courses
+  - edge-dematic
+  - edge-erm
+  - edge-fqm
+  - edge-orders
+  - edge-patron
+  - edge-rtac
+replicas: single                  # prod | single; dev has always run single replicas
