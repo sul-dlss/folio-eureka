@@ -19,6 +19,47 @@ python ./create_applications.py -n <ns>      # writes module.yaml, component.yam
 - `python ./resolve_release.py --status` lists the namespaces that are behind their release file. Each one picks up the change in its own pull request.
 - **Removing a module:** add it to `excludeModules` if it's still in the release, and delete its `<ns>/modules/<module>/` folder in the same pull request. Otherwise the resolver stops with "would DROP". After the merge, delete its Application by hand; the ApplicationSets never delete one.
 
+### Pull requests regenerate for you
+You can edit only the hand-written files and open a pull request. The **Regenerate** workflow then runs the three commands above for that namespace, and commits the result to your branch. Pull before you push again.
+- One namespace per pull request. Changes in two namespaces fail the workflow.
+- A pull request that changes only `releases/<release>.yaml` regenerates nothing. The workflow summary lists the namespaces now behind it.
+- Don't edit generated files by hand: the workflow overwrites them.
+
+Then the workflow's **Check generated output** job checks the result with `check_namespace.py`:
+- the generated `module.yaml`, `component.yaml` and `dependency.yaml` files have every key, a valid tier and type, and value files that exist;
+- `<ns>/argocd/` still has the root app and the three ApplicationSets, and they and every infrastructure Application carry `Prune=false`;
+- every Application renders with `helm template` (or kustomize), and kubeconform accepts the output and `<ns>/argocd/`;
+- no container sets an env var twice, and no list setting is set in two of a module's value files (Helm keeps only the last);
+- the run summary diffs the rendered output against the pull request's base, once the namespace is on this model there. The full diff is in the run's artifacts.
+
+To run the same checks locally:
+```
+python ./check_namespace.py schema -n <ns>
+python ./check_namespace.py render -n <ns> --out /tmp/render/<ns>
+python ./check_namespace.py checks -n <ns> --rendered /tmp/render/<ns>
+```
+
+### folio-dev
+folio-dev is on this model. `folio-dev/argocd/` holds the root Application, the three ApplicationSets (`folio-applications`, `folio-eureka-components`, `folio-dependencies`) and the infrastructure Applications (vault, mail, folio-secrets, folio-cronjobs, folio-listenerset, folio-security-policy).
+
+**Merge, then watch the rollout.**
+- **Applications** (backend, edge and Stripes modules): RollingSync syncs the out-of-sync apps by tier (required, optional, edge, then ui), at most 10 at a time. A Degraded app stops the later steps. Fix it, or sync it by hand, and the rollout continues.
+- **Components** (kong, keycloak, mgr-*) and **dependencies** (kafka, opensearch): sync by hand in the Argo CD UI, one at a time.
+- Put changes to different sets (dependencies, components, applications) in separate pull requests, merged in that order.
+
+**Bootstrap (once):**
+```
+kubectl --context stanford-test -n folio-dev apply -f folio-dev/argocd/root-app.yaml
+```
+Sync the root Application by hand. It never prunes.
+
+**Deleting on purpose.** The root Application, the ApplicationSets and the infrastructure Applications all carry `argocd.argoproj.io/sync-options: Prune=false`. A sync of the root app with Prune ticked can't delete them, and the Check generated output job fails if one goes missing from git. A deliberate delete still works:
+- **The root app:** `kubectl --context stanford-test -n folio-dev delete application folio-root`, or Delete in the Argo CD UI. It has no resources finalizer, so only the root Application goes. Re-apply `root-app.yaml` to bring it back.
+- **An infrastructure Application:** delete it the same way; its workloads keep running. Remove its file from `folio-dev/argocd/infrastructure/` in a pull request first, or the next root app sync recreates it.
+- **An ApplicationSet:** `kubectl --context stanford-test -n folio-dev delete applicationset <name>`. This also deletes its Applications, but their workloads keep running. Add `--cascade=orphan` to keep the Applications too. Remove its file in a pull request first.
+
+**Entitlement:** `eureka_deployment_flow.py -n folio-dev` reads the trimmed descriptors in `folio-dev/descriptors/`, one file per application (for example `folio-dev/descriptors/app-platform-minimal.json`).
+
 ## Version Management
 To get the versions of the modules for Eureka, select the appropriate flower release tag from [folio-org/platform-lsp](https://github.com/folio-org/platform-lsp). Find the app versions from the install-applications.json file and then select the versioned tag from the corresponding application name folio-org repository. Update the deployment specification versions of folio-module-sidecar, keycloak, kong, mgr-applications, mgr-tenants, and mgr-tenant-entitlements based on the versions in platform-lsp/management-modules.json file for the flower release tag.
 
