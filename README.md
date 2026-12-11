@@ -25,6 +25,19 @@ You can edit only the hand-written files and open a pull request. The **Regenera
 - A pull request that changes only `releases/<release>.yaml` regenerates nothing. The workflow summary lists the namespaces now behind it.
 - Don't edit generated files by hand: the workflow overwrites them.
 
+Then the workflow's **Check generated output** job checks the result with `check_namespace.py`:
+- the generated `module.yaml`, `component.yaml` and `dependency.yaml` files have every key, a valid tier and type, and value files that exist;
+- every Application renders with `helm template` (or kustomize), and kubeconform accepts the output and `<ns>/argocd/`;
+- no container sets an env var twice, and no list setting is set in two of a module's value files (Helm keeps only the last);
+- the run summary diffs the rendered output against the pull request's base, once the namespace is on this model there. The full diff is in the run's artifacts.
+
+To run the same checks locally:
+```
+python ./check_namespace.py schema -n <ns>
+python ./check_namespace.py render -n <ns> --out /tmp/render/<ns>
+python ./check_namespace.py checks -n <ns> --rendered /tmp/render/<ns>
+```
+
 ### folio-dev
 folio-dev is on this model. `folio-dev/argocd/` holds the root Application, the three ApplicationSets (`folio-applications`, `folio-eureka-components`, `folio-dependencies`) and the infrastructure Applications (vault, mail, folio-secrets, folio-cronjobs, folio-listenerset, folio-security-policy).
 

@@ -34,6 +34,10 @@ jobs:
     # A fork's branch can't be pushed to; pull requests here come from this repo's own branches.
     if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    outputs:
+      namespace: ${{ steps.scope.outputs.namespace }}
+      base_sha: ${{ steps.scope.outputs.base_sha }}
+      pushed: ${{ steps.commit.outputs.pushed }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -158,3 +162,98 @@ jobs:
             echo "### Namespaces and their release files"
             python resolve_release.py --status | sed 's/^/- /'
           } >> "$GITHUB_STEP_SUMMARY"
+
+  check:
+    name: Check generated output
+    needs: regenerate
+    # After the bot pushes, its self-dispatched run checks the final commit instead.
+    if: needs.regenerate.outputs.pushed != 'true'
+    runs-on: ubuntu-latest
+    env:
+      KUBECONFORM_VERSION: v0.6.7
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.BRANCH }}
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - run: pip install pyyaml==6.0.2
+
+      - name: Install kubeconform
+        run: |
+          curl -sSfL "https://github.com/yannh/kubeconform/releases/download/$KUBECONFORM_VERSION/kubeconform-linux-amd64.tar.gz" \
+            | tar xz -C /usr/local/bin kubeconform
+          kubeconform -v
+
+      - name: Choose the namespaces to check
+        id: which
+        env:
+          NS: ${{ needs.regenerate.outputs.namespace }}
+        run: |
+          # The PR's namespace, or every namespace deployed by the ApplicationSets when it touches none.
+          if [ -n "$NS" ]; then
+            list="$NS"
+          else
+            list=$(for ns in $NAMESPACES; do [ -f "$ns/argocd/applications-appset.yaml" ] && echo "$ns"; done | xargs)
+          fi
+          echo "namespaces=$list" >> "$GITHUB_OUTPUT"
+          echo "Namespaces: ${list:-none}"
+
+      - name: Schema of module.yaml, component.yaml and dependency.yaml
+        if: steps.which.outputs.namespaces != ''
+        run: |
+          for ns in ${{ steps.which.outputs.namespaces }}; do python check_namespace.py schema -n "$ns"; done
+
+      - name: Render every Application
+        if: steps.which.outputs.namespaces != ''
+        run: |
+          for ns in ${{ steps.which.outputs.namespaces }}; do
+            python check_namespace.py render -n "$ns" --out "$RUNNER_TEMP/render/head/$ns"
+          done
+
+      - name: Validate the rendered output and the Argo CD manifests
+        if: steps.which.outputs.namespaces != ''
+        run: |
+          for ns in ${{ steps.which.outputs.namespaces }}; do
+            kubeconform -strict -summary -ignore-missing-schemas \
+              -schema-location default \
+              -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+              "$RUNNER_TEMP/render/head/$ns" "$ns/argocd"
+          done
+
+      - name: Check env names, list ownership and native sidecars
+        if: steps.which.outputs.namespaces != ''
+        run: |
+          for ns in ${{ steps.which.outputs.namespaces }}; do
+            python check_namespace.py checks -n "$ns" --rendered "$RUNNER_TEMP/render/head/$ns"
+          done
+
+      - name: Diff the rendered output against the pull request's base
+        if: steps.which.outputs.namespaces != ''
+        env:
+          BASE_SHA: ${{ needs.regenerate.outputs.base_sha }}
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/base" "$BASE_SHA" > /dev/null
+          echo "### Rendered diff against the base" >> "$GITHUB_STEP_SUMMARY"
+          for ns in ${{ steps.which.outputs.namespaces }}; do
+            echo "#### $ns" >> "$GITHUB_STEP_SUMMARY"
+            if [ ! -f "$RUNNER_TEMP/base/$ns/argocd/applications-appset.yaml" ]; then
+              echo "$ns isn't on the ApplicationSet model in the base yet, so there's nothing to diff against." >> "$GITHUB_STEP_SUMMARY"
+              continue
+            fi
+            python check_namespace.py render -n "$ns" --root "$RUNNER_TEMP/base" --out "$RUNNER_TEMP/render/base/$ns"
+            python check_namespace.py diff --base "$RUNNER_TEMP/render/base/$ns" --head "$RUNNER_TEMP/render/head/$ns" \
+              --out "$RUNNER_TEMP/render/$ns.diff" --summary "$GITHUB_STEP_SUMMARY"
+          done
+
+      - name: Upload the rendered diff
+        if: steps.which.outputs.namespaces != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: rendered-diff
+          path: ${{ runner.temp }}/render/*.diff
+          if-no-files-found: ignore
