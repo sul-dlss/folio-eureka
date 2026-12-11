@@ -5,12 +5,14 @@ import yaml
 
 from pathlib import Path
 
+import resolve_release
+
 parser = argparse.ArgumentParser(
                     prog='CreateModuleValues',
                     description='Create FOLIO Eureka module values using application descriptors',
                     epilog='-------')
 
-parser.add_argument('filename', nargs='*', help='The application descriptor JSON file or files to process. If not provided, all JSON files in the namespace directory will be processed.')
+parser.add_argument('filename', nargs='*', help='The application descriptor JSON file or files to process. If not provided, all JSON files in the namespace directory will be processed. Not used for a namespace with a release.yaml, whose modules come from <ns>/release.lock.yaml.')
 parser.add_argument('-m', '--modules', help='a list of modules to install, each with -m flag', nargs="+", action='extend')
 parser.add_argument('-n', '--namespace', required=True, help='the Kubernetes namespace for the applications.')
 
@@ -117,7 +119,25 @@ def create_module_values(filename):
             file.write(base_override(name, version, replica_count(dir)))
 
 
-if args.filename:
+def create_release_module_values():
+    """ApplicationSet model: write overrides.yaml for every module the namespace deploys,
+    with versions from <ns>/release.lock.yaml (see resolve_release.py)."""
+    _, lock = resolve_release.load_namespace(args.namespace)
+    for name, entry in lock["modules"].items():
+        if args.modules and name not in args.modules:
+            continue
+        print(f"Creating values for module {name} version {entry['version']}")
+        dir = Path(f"{args.namespace}/modules/{name}")
+        dir.mkdir(parents=True, exist_ok=True)
+        with open(f"{dir}/overrides.yaml", 'w') as file:
+            file.write(base_override(name, entry['version'], replica_count(dir)))
+
+
+if resolve_release.uses_release_model(args.namespace):
+    if args.filename:
+        parser.error(f"{args.namespace} has a release.yaml; its modules come from {args.namespace}/release.lock.yaml, so don't pass descriptor files")
+    create_release_module_values()
+elif args.filename:
     for file in args.filename:
         create_module_values(file)
 else:
