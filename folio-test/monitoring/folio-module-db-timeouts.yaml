@@ -1,0 +1,46 @@
+# Alerts when a FOLIO module keeps failing requests after ~30 s: its DB pool is
+# exhausted (e.g. leaked connections, RMB-1065) or the DB is unreachable. The pod
+# stays Ready, so nothing else notices.
+#
+# Metric: log_metric_counter_folio_sidecar_db_timeout_500, counted by the cluster's
+# fluent-bit (log_to_metrics filter, Ops' k8s-ops-apps) from sidecar access-log lines
+# where the module took ~30 s and returned 500 (rt and uct ~30 s). uct is only set on
+# requests the sidecar passed to its own module, so callers of a failing module are
+# not counted.
+#
+# Fires when a module has failures in at least 2 different 5-minute windows within
+# 30 minutes. A one-off stall of a few seconds (e.g. a pgpool blip) fails a burst of
+# requests in the same second and does not fire. Backtest on 12/07-12/14 sidecar logs:
+# fires for the mod-erm-usage outage (12/07 18:10 and 22:45 UTC, and on every later
+# day with traffic) and for the 12/08 sidecar/Keycloak outage; ignores the five pgpool
+# blips. The "unless ... offset" term counts a module's first failure, which increase()
+# can't see on a brand-new series.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: folio-module-db-timeouts
+  namespace: folio-test
+spec:
+  groups:
+    - name: folio-module-db-timeouts
+      rules:
+        - alert: FolioModuleDbPoolExhausted
+          expr: |
+            count_over_time(
+              (
+                (sum by (module) (increase(log_metric_counter_folio_sidecar_db_timeout_500{namespace_name="folio-test"}[5m])) > 0)
+                or
+                sum by (module) (
+                  log_metric_counter_folio_sidecar_db_timeout_500{namespace_name="folio-test"}
+                  unless log_metric_counter_folio_sidecar_db_timeout_500{namespace_name="folio-test"} offset 5m
+                )
+              )[30m:5m]
+            ) >= 2
+          labels:
+            namespace: folio-test
+            project: folio
+            severity: warning
+            team: libsys
+          annotations:
+            summary: "{{ $labels.module }} keeps failing requests after a 30 s DB wait"
+            description: "{{ $labels.module }} returned 500s after ~30 s in at least 2 of the last six 5-minute windows: its DB connection pool is probably exhausted. Check which pods: sum by (pod_name) (increase(log_metric_counter_folio_sidecar_db_timeout_500{module=\"{{ $labels.module }}\"}[30m])). One module firing on its own: a pod is probably wedged by leaked connections, so do a rolling restart of the deployment (mod-erm-usage: runbook_failed_export.md step 4). Many modules firing together: the DB, pgpool or the sidecars/Keycloak are the problem, not the modules."
