@@ -2,9 +2,12 @@ global:
   security: 
     allowInsecureImages: true
 image:
-  registry: folioorg
-  repository: folio-keycloak
-  tag: 26.5.2
+  # Interim Stanford build: folio-keycloak v26.8.1 on Keycloak 26.8.3 for CVE-2026-127227
+  # (built from sul-dlss/folio-keycloak branch stanford/keycloak-26.8.3). Go back to
+  # folioorg/folio-keycloak when upstream releases on Keycloak >= 26.8.3.
+  registry: ghcr.io
+  repository: sul-dlss/folio-keycloak
+  tag: 26.8.1-kc26.8.3
   pullPolicy: Always
 auth:
   adminUser: admin
@@ -75,9 +78,14 @@ extraEnvVars:
         key: KC_DB_USERNAME
   - name: BASE_LOGO_FILES_URL
     value: "http://folio-dev.stanford.edu"
-  # Keeps the chart's env-vars ConfigMap JAVA_OPTS_APPEND (jgroups clustering); env overrides envFrom
+  # Overrides the chart's env-vars ConfigMap JAVA_OPTS_APPEND (env wins over envFrom), which still sets
+  # -Djgroups.dns.query for DNS_PING. Clustering now uses jdbc-ping (cache.stack below), so it is dropped.
   - name: JAVA_OPTS_APPEND
-    value: "-Djgroups.dns.query=keycloak-headless.folio-dev.svc.cluster.local -XX:-UseBASE64Intrinsics"
+    value: "-XX:-UseBASE64Intrinsics"
+  # Keycloak's db-url option: the full JDBC URL it connects with (kc.sh show-config shows it).
+  # targetServerType=any: Keycloak's default, primary, fails behind Pgpool, which routes writes itself.
+  - name: KC_DB_URL
+    value: "jdbc:postgresql://$(KC_DB_URL_HOST):$(KC_DB_URL_PORT)/$(KC_DB_URL_DATABASE)?targetServerType=any"
 proxy: "edge"
 pdb:
   create: false
@@ -96,7 +104,12 @@ externalDatabase:
   existingSecret: keycloak-credentials
   existingSecretUserKey: KC_DB_USERNAME
   existingSecretPasswordKey: KC_DB_PASSWORD
-  name: "keycloak" 
+  name: "keycloak"
+# Keycloak's supported jdbc-ping discovery (folio-keycloak 26.5.4+, KEYCLOAK-111). start.sh passes
+# --cache-stack=jdbc-ping itself; this keeps the chart's KC_CACHE_STACK env consistent with it.
+# No rolling update across this change: stop all pods before starting the new version.
+cache:
+  stack: jdbc-ping
 logging:
   output: default
   level: DEBUG
