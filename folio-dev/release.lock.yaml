@@ -83,7 +83,7 @@ dependencies:
 eurekaComponents:
   folio-keycloak:
     override: replaces 26.8.0
-    version: 26.8.1
+    version: 26.8.1-kc26.8.3
   folio-kong:
     override: replaces 3.9.8
     version: 3.9.9
@@ -649,7 +649,7 @@ platformRef: R1-2025-csp-11
 release: R1-2025-csp-11
 releaseFile:
   path: releases/R1-2025-csp-11.yaml
-  sha256: 5a3383f70d873e928f6686c11a8a8571afbbe70dba3b4e70f80f2812c5285b52
+  sha256: 61ab7aceca6aef0f0217ad0261a6fa87d9ed16874643f7b36a5e9d4b959e15a9
 stripes:
   chart: platform-complete
   chartVersion: 2.24.1
