@@ -22,7 +22,7 @@ parser = argparse.ArgumentParser(
                     FLOW_STAGES=true""",
                     epilog="-------")
 
-parser.add_argument("filename", nargs="*", help="The application descriptor JSON file or files to process. If not provided, all JSON files in the namespace directory will be processed.")
+parser.add_argument("filename", nargs="*", help="The application descriptor JSON file or files to process. If not provided, all JSON files in <namespace>/descriptors/ (namespaces with a release.yaml) or in the namespace directory will be processed.")
 parser.add_argument("-n", "--namespace", required=True, help="the Kubernetes namespace for the applications.")
 parser.add_argument("-a", "--register_apps", action="store_true", default=False, help="register applications, uses MGR_APP_URL")
 parser.add_argument("-d", "--delete_apps", action="store_true", default=False, help="delete applications (for upgrading flower release), uses MGR_APP_URL")
@@ -46,6 +46,9 @@ def main():
     if args.filename:
         for file in args.filename:
             files.append(file)
+    elif Path(args.namespace, "descriptors").is_dir():
+        # Namespaces on the ApplicationSet model: the trimmed descriptors resolve_release.py wrote
+        files = sorted(Path(args.namespace, "descriptors").glob("*.json"))
     else:
         for file in Path(args.namespace).glob("*.json"):
             files.append(file)

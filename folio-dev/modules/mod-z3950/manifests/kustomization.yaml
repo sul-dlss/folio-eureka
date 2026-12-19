@@ -1,0 +1,9 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# ConfigMaps that mod-z3950 mounts (configMaps.*.existingConfig in ../extra_env.yaml).
+# The chart can't render them, so module.yaml points extraManifestsPath here.
+resources:
+  - zserver_config.yaml
+  - ssl_2022_cert.yaml
+  - mod_search_graphql_query.yaml
