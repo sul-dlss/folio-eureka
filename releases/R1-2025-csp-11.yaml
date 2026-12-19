@@ -8,10 +8,11 @@ extraApps:                        # not in the platform-descriptor
   - {name: app-mosaic, version: 1.0.1}
   - {name: app-z3950, version: 1.0.1}   # committed: releases/descriptors/app-z3950-1.0.1.json
 overrides:
-  # Security patches (sul-dlss/folio-eureka#231), newer than csp-11 ships: the same versions as
+  # Security patches (sul-dlss/folio-eureka#231, #241), newer than csp-11 ships: the same versions as
   # folio-test, folio-stage and folio-prod. Keycloak can't be rolled back after its schema migration.
   eurekaComponents:
-    folio-keycloak: 26.8.1
+    # Interim Stanford build of folio-keycloak on Keycloak 26.8.3 (CVE-2026-127227); see #241.
+    folio-keycloak: 26.8.1-kc26.8.3
     folio-kong: 3.9.9
   modules:
     # edge-connexion 1.5.1's descriptor comes from upstream app-edge-complete 2.2.8 (which itself

@@ -2,8 +2,11 @@ global:
   security: 
     allowInsecureImages: true
 image:
-  registry: folioorg
-  repository: folio-keycloak
+  # Interim Stanford build: folio-keycloak v26.8.1 on Keycloak 26.8.3 for CVE-2026-127227
+  # (built from sul-dlss/folio-keycloak branch stanford/keycloak-26.8.3). Go back to
+  # folioorg/folio-keycloak when upstream releases on Keycloak >= 26.8.3.
+  registry: ghcr.io
+  repository: sul-dlss/folio-keycloak
   pullPolicy: Always
 auth:
   adminUser: admin

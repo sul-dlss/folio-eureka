@@ -1,0 +1,8 @@
+# Merges here deploy to production, change a release every namespace can take, change a namespace's
+# root app or ApplicationSets, or change secrets or CI.
+# These only block a merge once "Require review from Code Owners" is turned on for main.
+/folio-prod/   @sul-dlss/libsys
+/releases/     @sul-dlss/libsys
+/secrets/      @sul-dlss/libsys
+/*/argocd/     @sul-dlss/libsys
+/.github/      @sul-dlss/libsys

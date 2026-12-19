@@ -1,0 +1,68 @@
+# One Application per backend, edge and UI module, from folio-dev/modules/*/module.yaml
+# (written by create_applications.py). RollingSync rolls changes out in tiers, at most
+# maxUpdate apps at a time, so rollouts fit the namespace's memory quota.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: folio-applications
+  namespace: folio-dev
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false   # deleting a set deletes its Applications
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - git:
+        repoURL: https://github.com/sul-dlss/folio-eureka
+        revision: main
+        files:
+          - path: folio-dev/modules/*/module.yaml
+  strategy:
+    type: RollingSync
+    rollingSync:
+      steps:
+        - matchExpressions: [{key: tier, operator: In, values: [required]}]
+          maxUpdate: 10
+        - matchExpressions: [{key: tier, operator: In, values: [optional]}]
+          maxUpdate: 10
+        - matchExpressions: [{key: tier, operator: In, values: [edge]}]
+          maxUpdate: 10
+        - matchExpressions: [{key: tier, operator: In, values: [ui]}]
+  syncPolicy:
+    applicationsSync: create-update   # never delete a generated Application
+    preserveResourcesOnDeletion: true # keep the workloads if an Application is deleted
+  template:
+    metadata:
+      name: '{{ .name }}'
+      labels:
+        type: '{{ .type }}'
+        tier: '{{ .tier }}'
+        folio-app: '{{ .folioApp }}'
+        application: '{{ .folioAppVersion }}'
+        folio-release: '{{ .folioRelease }}'
+        folio-module-version: '{{ .moduleVersion }}'
+    spec:
+      project: folio-dev
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: folio-dev
+      sources: []
+  templatePatch: |
+    spec:
+      sources:
+        - repoURL: https://sul-dlss.github.io/folio-helm-v2
+          chart: '{{ .name }}'
+          targetRevision: '{{ .chartVersion }}'
+          helm:
+            valueFiles:
+            {{- range .valueFiles }}
+              - '{{ . }}'
+            {{- end }}
+        - ref: values
+          repoURL: https://github.com/sul-dlss/folio-eureka
+          targetRevision: main
+        {{- if .extraManifestsPath }}
+        - repoURL: https://github.com/sul-dlss/folio-eureka
+          targetRevision: main
+          path: '{{ .extraManifestsPath }}'
+        {{- end }}

@@ -1,4 +1,5 @@
-# Disable edge-sip2, does not respond to checks
-startupProbe: {}
-livenessProbe: {}
-readinessProbe: {}
+# Disable edge-sip2's probes: it doesn't respond to checks. null (not {}) removes the probes
+# that common/probes.yaml sets, because Helm deep-merges maps across value files.
+startupProbe: null
+livenessProbe: null
+readinessProbe: null

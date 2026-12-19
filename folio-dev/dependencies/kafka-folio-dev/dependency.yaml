@@ -1,0 +1,11 @@
+# Generates the kafka-folio-dev Application (dependencies ApplicationSet, synced by hand).
+# Hand-maintained: the release lock only gives version ranges for dependencies.
+name: kafka-folio-dev
+descriptorName: kafka              # the name in the platform-descriptor's dependencies
+repoURL: https://charts.bitnami.com/bitnami
+chart: kafka
+chartVersion: 31.1.0
+skipCrds: false
+valueFiles:
+  - $values/folio-dev/dependencies/kafka-folio-dev/values.yaml
+extraManifestsPath: ""

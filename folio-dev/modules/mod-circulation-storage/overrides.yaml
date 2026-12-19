@@ -10,7 +10,7 @@ eureka:
     value: 'false'
 image:
   repository: folioorg/mod-circulation-storage
-  tag: 17.4.3
+  tag: 17.4.6
 integrations:
   db:
     enabled: true

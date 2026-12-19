@@ -1,4 +1,5 @@
-#mod-z3950 does not serve health check endpoint
-startupProbe: {}
-readinessProbe: {}
-livenessProbe: {}
+# mod-z3950 doesn't serve a health check endpoint. null (not {}) removes the probes that
+# common/probes.yaml sets, because Helm deep-merges maps across value files.
+startupProbe: null
+readinessProbe: null
+livenessProbe: null

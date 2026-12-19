@@ -1,0 +1,11 @@
+# Generates the opensearch Application (dependencies ApplicationSet, synced by hand).
+# Hand-maintained: the release lock only gives version ranges for dependencies.
+name: opensearch
+descriptorName: opensearch         # the name in the platform-descriptor's dependencies
+repoURL: https://opensearch-project.github.io/helm-charts
+chart: opensearch
+chartVersion: 3.7.0
+skipCrds: false
+valueFiles:
+  - $values/folio-dev/dependencies/opensearch/values.yaml
+extraManifestsPath: ""
